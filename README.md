@@ -6,6 +6,8 @@ Many visually impaired people, including people who are legally blind, rely on *
 
 This prototype streams the remote app’s accessibility tree alongside the picture and lines up the text in your browser. With Windows Magnifier, hold **Ctrl + left Alt** and left-click **Next passage** to hear its label without turning the page. Click normally when you’re ready to move on.
 
+**AI agents** can use the same tree to work faster and avoid mistakes. In the sample, an agent can find **Mark as read** by name and click it only if the checkbox is unchecked.
+
 [Try the sample](#try-the-sample) · [Test the difference](#test-the-difference) · [Share a desktop](#share-a-desktop) · [Protocol](PROTOCOL.md) · [Tests and measurements](TESTING.md)
 
 ## Try the sample
@@ -56,7 +58,7 @@ Open both links in separate tabs. Use Chrome’s menu to open **Find** and searc
 - **Linux X11** — After the sample setup, run `sudo apt install tigervnc-scraping-server`. Open a terminal inside the X11 desktop you want to share and run `/usr/bin/python3 demo/run.py --desktop`. View it from a different computer to avoid showing the viewer inside itself. Try reading a sentence in a text editor while Calculator has focus. Full desktop capture requires X11.
 - **Windows** — Follow the [Windows desktop guide](windows/README.md) to share a signed-in Windows session. If you only want to use Magnifier to view Linux, the sample steps above are enough.
 
-Sharing a real desktop grants control and can expose private text. Keep the viewer on loopback, use SSH for remote access, and stop sharing before leaving your computer. Apps with incomplete accessibility support may omit text. The prototype does no OCR.
+Sharing a real desktop grants control and can expose private text. Keep the viewer on loopback, use SSH for remote access, and stop sharing before leaving your computer. Apps with incomplete accessibility support may omit text.
 
 ## How it works
 
