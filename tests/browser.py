@@ -48,12 +48,21 @@ def verify(browser, url, tmp):
     env = dict(PATH=os.environ["PATH"], HOME=str(tmp), LANG="C.UTF-8",
                DBUS_SESSION_BUS_ADDRESS="unix:path="+str(tmp/"bus"))
     points = json.loads(subprocess.check_output([SYSTEM_PYTHON, "-B", HERE/"points.py"], env=env))
-    # Wait for the stock control bar to slide out of the way.
-    page.wait_for_function("document.querySelector('#noVNC_control_bar').getBoundingClientRect().right < 5")
+    # The bar slides through the same position while opening and closing.
+    expect(page.locator("#noVNC_transition")).to_be_hidden()
+    page.wait_for_function("""() => {
+        const bar = document.querySelector('#noVNC_control_bar');
+        return !bar.classList.contains('noVNC_open') && bar.getBoundingClientRect().right < 1;
+    }""")
     sizes = [(1400,970), (900,750), (680,850), (1750,690), (1920,1080)]
     for w, h in sizes:
         page.set_viewport_size({"width":w, "height":h})
-        page.wait_for_timeout(180)
+        page.wait_for_function("""() => {
+            const canvas = document.querySelector('#noVNC_container canvas').getBoundingClientRect();
+            const text = document.querySelector('#accessibility-tree').getBoundingClientRect();
+            return Math.min(innerWidth - canvas.width, innerHeight - canvas.height) < 1 &&
+                ['left','top','width','height'].every(k => Math.abs(canvas[k] - text[k]) < 0.5);
+        }""")
         failures = page.evaluate("points => misses(points)", points)
         assert not failures, (w, h, failures)
     print(f"Passed {len(points)*len(sizes)} word and control hit tests")
