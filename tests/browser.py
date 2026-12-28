@@ -1,0 +1,120 @@
+"""Run the actual demo and compare Chrome with the isolated GTK display."""
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import tempfile
+
+from playwright.sync_api import expect, sync_playwright
+
+HERE = Path(__file__).resolve().parent
+SYSTEM_PYTHON = "/usr/bin/python3"
+
+
+@contextmanager
+def demo():
+    cache = Path.home()/".cache"
+    cache.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=cache) as home:
+        child = subprocess.Popen([SYSTEM_PYTHON, "-B", HERE.parent/"demo/run.py"],
+                                 env={**os.environ, "HOME":home}, stdout=subprocess.PIPE, text=True)
+        try:
+            assert "Private" in child.stdout.readline()
+            url = child.stdout.readline().strip()
+            assert url.startswith("http://127.0.0.1:")
+            tmp, = (Path(home)/".cache").glob("vnc-at-*")
+            for file in ("vnc.html", "core/rfb.js"):
+                assert (tmp/"web"/file).read_bytes() == (Path("/usr/share/novnc")/file).read_bytes()
+            yield url, tmp
+        finally:
+            child.send_signal(signal.SIGINT)
+            assert child.wait(timeout=12) == 0
+        assert not tmp.exists()
+
+
+def verify(browser, url, tmp):
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(error.name))
+    page.set_default_timeout(7500)
+    page.add_init_script(path=HERE/"probes.js")
+    page.goto(url)
+    tree = page.locator("#accessibility-tree")
+    forward = tree.get_by_text("Next passage")
+    expect(forward).to_be_visible()
+    assert not page.evaluate("location.hash")
+    env = dict(PATH=os.environ["PATH"], HOME=str(tmp), LANG="C.UTF-8",
+               DBUS_SESSION_BUS_ADDRESS="unix:path="+str(tmp/"bus"))
+    points = json.loads(subprocess.check_output([SYSTEM_PYTHON, "-B", HERE/"points.py"], env=env))
+    # Wait for the stock control bar to slide out of the way.
+    page.wait_for_function("document.querySelector('#noVNC_control_bar').getBoundingClientRect().right < 5")
+    sizes = [(1400,970), (900,750), (680,850), (1750,690), (1920,1080)]
+    for w, h in sizes:
+        page.set_viewport_size({"width":w, "height":h})
+        page.wait_for_timeout(180)
+        failures = page.evaluate("points => misses(points)", points)
+        assert not failures, (w, h, failures)
+    print(f"Passed {len(points)*len(sizes)} word and control hit tests")
+    ax = page.context.new_cdp_session(page).send("Accessibility.getFullAXTree")
+    names = {n.get("name", {}).get("value") for n in ax["nodes"] if not n["ignored"]}
+    assert {"Next passage", "Previous passage", "Mark as read"} <= names
+    assert any("ginger cat" in (name or "") for name in names)
+
+    mark = tree.get_by_text("Mark as read")
+    mark.click()
+    expect(tree.locator("[data-role=checkbox]")).to_have_attribute("aria-description", "Checkbox, checked")
+    page.keyboard.press("Tab")
+    focus = tree.locator("[data-focused]")
+    expect(focus).to_have_text("Previous passage")
+    page.evaluate("gate.count=true")
+    forward.click(modifiers=["Control", "Alt"])
+    page.wait_for_timeout(250)
+    expect(focus).to_have_text("Previous passage")
+    expect(tree).to_contain_text("Passage 1 of 3")
+    assert page.evaluate("gate.forwarded === 0")
+    print("Reading an unfocused button sent no key or button press")
+
+    page.evaluate("gate.before=gate.pixels(); gate.paused='rfb'")
+    forward.click()
+    expect(tree).to_contain_text("Passage 2 of 3")
+    page.wait_for_function("gate.rfb.length > 0")
+    assert page.evaluate("gate.pixels() === gate.before && gate.forwarded === 1")
+    page.evaluate("gate.resume()")
+    page.wait_for_function("gate.pixels() !== gate.before")
+    page.evaluate("gate.before=gate.pixels(); gate.paused='access'")
+    forward.click()
+    page.wait_for_function("gate.pixels() !== gate.before")
+    expect(tree.locator("p")).to_have_count(0)
+    assert page.evaluate("gate.lost > 0")
+    page.evaluate("gate.resume()")
+    expect(tree).to_contain_text("Passage 3 of 3", timeout=7500)
+    print("Independent delivery, stale text removal and recovery passed")
+    # A gap in the revisions must discard all text and reconnect.
+    page.evaluate("""() => {
+        const data = new TextEncoder().encode('{"type":"patch","rev":9999,"changes":[],"focus":null}\\n');
+        gate.sockets.access.dispatchEvent(new MessageEvent("message", {data:data.buffer}));
+    }""")
+    expect(tree.locator("p")).to_have_count(0)
+    expect(tree).to_contain_text("Passage 3 of 3")
+    page.evaluate("gate.sockets.rfb.close()")
+    expect(tree).to_have_count(0)
+    assert not errors, errors
+    page.close()
+
+    baseline = browser.new_page()
+    baseline.goto(url.split("&tree=")[0])
+    baseline.wait_for_selector(".noVNC_connected #noVNC_container canvas", timeout=7500)
+    expect(baseline.locator("#accessibility-tree")).to_have_count(0)
+    baseline.close()
+    print("Unmodified VNC session without a text channel passed")
+
+
+if __name__ == "__main__":
+    with demo() as (url, tmp), sync_playwright() as p:
+        browser = p.chromium.launch(channel="chrome", headless=True, chromium_sandbox=True)
+        try:
+            verify(browser, url, tmp)
+        finally:
+            browser.close()

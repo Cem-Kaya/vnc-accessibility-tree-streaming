@@ -1,0 +1,19 @@
+#noVNC_container { position: relative; overflow: hidden; border-radius: 0; }
+#accessibility-tree {
+    position: absolute; z-index: 1; overflow: hidden; transform-origin: top left;
+    pointer-events: none; user-select: text; font: 400 24px sans-serif;
+    color: transparent; forced-color-adjust: none;
+}
+#accessibility-tree p, #accessibility-tree span {
+    position: absolute; margin: 0; border: 0; padding: 0;
+    white-space: pre; transform-origin: top left; color: transparent;
+}
+#accessibility-tree p { overflow: hidden; }
+#accessibility-tree span { pointer-events: auto; }
+#accessibility-tree [data-focused] { outline: 3px solid #ffbf35; outline-offset: -3px; }
+#accessibility-tree ::selection { background: #ffe98a; color: #142931; }
+#tree-status {
+    position: absolute; bottom: 4px; left: 4px; z-index: 2; pointer-events: none;
+    font: 18px sans-serif; background: #162536; color: white;
+}
+#tree-status:not(:empty) { padding: 6px 12px; }
