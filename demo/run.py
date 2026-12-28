@@ -37,7 +37,7 @@ def prepare_viewer(web):
     source = ui.read_text()
     anchor = 'UI.rfb.addEventListener("connect", UI.connectFinished);'
     if source.count(anchor) != 1:
-        raise RuntimeError("Unexpected noVNC client. See the two-line hook in README.md.")
+        raise RuntimeError("Unexpected noVNC client. See the two-line hook in PROTOCOL.md.")
     hook = 'UI.rfb.addEventListener("connect", () => attach(UI.rfb));'
     ui.write_text("import { attach } from '../overlay.js';\n" + source.replace(anchor, anchor + "\n        " + hook))
 
@@ -161,11 +161,18 @@ def main():
         listener = stack.enter_context(socket.socket())
         listener.bind(("127.0.0.1", 0))
         listener.listen()
-        origin = f"http://127.0.0.1:{listener.getsockname()[1]}"
+        port = listener.getsockname()[1]
+        origin = f"http://127.0.0.1:{port}"
         proxy = WebSocketProxy(listen_fd=listener.fileno(), web=str(tmp/"web"), file_only=True,
                                token_plugin=ReadOnlyTokenFile(str(routes)), auth_plugin=ExpectOrigin(origin))
-        print("Private demo link. Stop with Ctrl+C.", flush=True)
-        print(f"{origin}/vnc.html#path=websockify%3Ftoken%3D{video_key}&tree={tree_key}", flush=True)
+        viewer = f"{origin}/vnc.html#path=websockify%3Ftoken%3D{video_key}"
+        print("Private links grant desktop control. Stop with Ctrl+C.")
+        print("With accessibility")
+        print(f"{viewer}&tree={tree_key}")
+        print("VNC only")
+        print(viewer)
+        print("Viewing from another computer? Replace user@linux-host and run there")
+        print(f"ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:{port}:127.0.0.1:{port} user@linux-host", flush=True)
         proxy.start_server()
 
 

@@ -113,8 +113,8 @@ function paint(layer, model) {
 }
 
 export function attach(rfb) {
-    if (!token) return;
     history.replaceState(null, "", location.pathname);
+    if (!token) return;
     const stage = document.getElementById("noVNC_container");
     const canvas = stage.querySelector("canvas");
     const layer = stage.appendChild(document.createElement("div"));
