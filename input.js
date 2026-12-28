@@ -17,9 +17,15 @@ export function routeInput(stage, canvas, overlay, signal) {
             if (down) flush();
             return;
         }
+        // A repeat after Ctrl+wheel must not swallow a keyup owed to noVNC.
+        if (down && event.repeat) {
+            event.stopImmediatePropagation();
+            event.preventDefault();
+            return;
+        }
         if (down) {
             pending.set(code, event);
-            reserved = pending.has("AltLeft") && (pending.has("ControlLeft") || pending.has("ControlRight"));
+            reserved = event.ctrlKey && event.altKey && !rightAlt;
         } else if (pending.has(code)) {
             if (!reserved) {
                 flush();

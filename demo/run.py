@@ -1,5 +1,6 @@
-"""Run the system's TigerVNC, noVNC and websockify on a private test desktop."""
+"""Run the system's TigerVNC, noVNC and websockify on an isolated sample or a full desktop."""
 from contextlib import ExitStack, suppress
+import argparse
 import os
 from pathlib import Path
 import random
@@ -51,7 +52,7 @@ def stop(child):
         child.wait()
 
 
-def launch(tmp, stack):
+def sample(tmp, start):
     # A separate X cookie, D-Bus and home keep the collector off the user's desktop.
     number = next(i for i in random.sample(range(160, 800), 100)
                   if not Path(f"/tmp/.X11-unix/X{i}").exists() and not Path(f"/tmp/.X{i}-lock").exists())
@@ -63,15 +64,10 @@ def launch(tmp, stack):
                LANG="C.UTF-8", GTK_MODULES="gail:atk-bridge", GDK_BACKEND="x11",
                NO_AT_BRIDGE="0", GSETTINGS_BACKEND="memory")
 
-    def start(*args, **kwargs):
-        child = subprocess.Popen(args, env=env, start_new_session=True, **kwargs)
-        stack.callback(stop, child)
-        return child
-
     subprocess.run(["xauth", "-q"], input=f"add {display} . {secrets.token_hex(16)}\n",
                    env=env, text=True, check=True)
-    rfb, tree = tmp/"rfb.sock", tmp/"tree.sock"
-    server = start("Xvnc", display, "-auth", auth, "-geometry", "1120x640", "-depth", "24",
+    rfb = tmp/"rfb.sock"
+    server = start(env, "Xvnc", display, "-auth", auth, "-geometry", "1120x640", "-depth", "24",
                    "-nolisten", "tcp", "-rfbport", "-1", "-UseIPv4=0", "-UseIPv6=0",
                    "-rfbunixpath", rfb, "-rfbunixmode", "0600", "-SecurityTypes", "None",
                    "-AcceptSetDesktopSize=0", "-SendCutText=0", "-AcceptCutText=0",
@@ -85,23 +81,70 @@ def launch(tmp, stack):
     else:
         raise RuntimeError("TigerVNC did not become ready")
 
-    bus = start("dbus-daemon", "--session", "--nofork", "--address="+env["DBUS_SESSION_BUS_ADDRESS"],
+    bus = start(env, "dbus-daemon", "--session", "--nofork", "--address="+env["DBUS_SESSION_BUS_ADDRESS"],
                 "--print-address=1", stdout=subprocess.PIPE)
     if not bus.stdout.readline():
         raise RuntimeError("Private D-Bus session failed")
     bus.stdout.close()
-    story = start(sys.executable, "-B", HERE/"story.py")
-    reader = start(sys.executable, "-B", HERE.parent/"collector.py", str(story.pid), tree)
-    for _ in range(100):
-        if reader.poll() is not None or story.poll() is not None:
-            raise RuntimeError("The example or accessibility provider exited")
-        if tree.is_socket():
+    start(env, sys.executable, "-B", HERE/"story.py")
+    return env, rfb
+
+
+def windows_reader(host):
+    """Use a separate SSH connection to the Windows user running reader.exe."""
+    if host.startswith("-") or not host.strip() or any(c.isspace() for c in host):
+        raise ValueError("Expected an SSH host alias or user@host")
+    return ["ssh", "-nT", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes",
+            "-oConnectTimeout=5", "-oServerAliveInterval=4", "-oServerAliveCountMax=2",
+            "-oLogLevel=ERROR", host, r"AccessibilityTree\stream.exe"]
+
+
+def launch(tmp, stack, desktop=False, windows=None, port=None):
+    children = []
+
+    def start(env, *args, **kwargs):
+        child = subprocess.Popen(args, env=env, start_new_session=True, **kwargs)
+        stack.callback(stop, child)
+        children.append(child)
+        return child
+
+    if windows:
+        env = os.environ.copy()
+        provider = windows_reader(windows)
+        rfb = tmp/"rfb.sock" if port is None else f"127.0.0.1:{port}"
+    elif desktop:
+        env, rfb = os.environ.copy(), tmp/"rfb.sock"
+        if not env.get("DISPLAY") or env.get("XDG_SESSION_TYPE") == "wayland":
+            raise RuntimeError("Desktop mode needs an active X11 display")
+        start(env, "X0tigervnc", "-display", env["DISPLAY"], "-rfbport", "-1",
+              "-UseIPv4=0", "-UseIPv6=0", "-rfbunixpath", rfb, "-rfbunixmode", "0600",
+              "-SecurityTypes", "None", "-AlwaysShared", "-AcceptSetDesktopSize=0",
+              "-SendCutText=0", "-AcceptCutText=0")
+    else:
+        env, rfb = sample(tmp, start)
+    if not windows:
+        provider = [sys.executable, "-B", HERE.parent/"linux.py"]
+    tree = tmp/"tree.sock"
+    start(env, sys.executable, "-B", HERE.parent/"collector.py", tree, *provider)
+    for _ in range(120):
+        if any(c.poll() is not None for c in children):
+            raise RuntimeError("A desktop component exited")
+        if (port is not None or rfb.is_socket()) and tree.is_socket():
             return rfb, tree
         time.sleep(.05)
-    raise RuntimeError("Accessibility provider did not become ready")
+    raise RuntimeError("The display or accessibility socket did not become ready")
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--desktop", action="store_true", help="share the current X11 desktop and control it")
+    mode.add_argument("--windows", metavar="SSH_HOST", help="read UI Automation over SSH")
+    parser.add_argument("--rfb-port", type=int, help="local port of the Windows VNC tunnel")
+    args = parser.parse_args()
+    if (args.windows is not None) != (args.rfb_port is not None) or (
+            args.rfb_port is not None and not 1 <= args.rfb_port <= 65535):
+        parser.error("Pass both --windows SSH_HOST and --rfb-port PORT for a Windows desktop")
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     os.umask(0o077)
     cache = Path.home()/".cache"
@@ -109,11 +152,12 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vnc-at-", dir=cache) as folder, ExitStack() as stack:
         tmp = Path(folder)
         prepare_viewer(tmp/"web")
-        rfb, tree = launch(tmp, stack)
+        rfb, tree = launch(tmp, stack, args.desktop, args.windows, args.rfb_port)
         # Stock websockify maps two random tokens to two independent Unix sockets.
         video_key, tree_key = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
         routes = tmp/"routes"
-        routes.write_text(f"{video_key}: unix_socket:{rfb}\n{tree_key}: unix_socket:{tree}\n")
+        video = rfb if args.windows else f"unix_socket:{rfb}"
+        routes.write_text(f"{video_key}: {video}\n{tree_key}: unix_socket:{tree}\n")
         listener = stack.enter_context(socket.socket())
         listener.bind(("127.0.0.1", 0))
         listener.listen()

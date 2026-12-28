@@ -85,6 +85,21 @@ def verify(browser, url, tmp):
     assert page.evaluate("gate.forwarded === 0")
     print("Reading an unfocused button sent no key or button press")
 
+    # Zoom, keep Ctrl held, then use a local Magnifier click. Ctrl-up is
+    # still owed to the guest even if the browser auto-repeats Ctrl.
+    page.keyboard.down("Control")
+    page.mouse.wheel(0, 90)
+    page.wait_for_function("gate.keyBalance === 1")
+    page.keyboard.down("Control")
+    page.keyboard.down("Alt")
+    page.mouse.click(*forward.evaluate("e=>{const r=e.getBoundingClientRect(); return [r.x+10,r.y+10]}"))
+    page.keyboard.up("Alt")
+    page.keyboard.up("Control")
+    page.wait_for_function("gate.keyBalance === 0")
+    expect(tree).to_contain_text("Passage 1 of 3")
+    page.evaluate("gate.forwarded=0")
+    print("Ctrl has a matching release after zoom and reading")
+
     page.evaluate("gate.before=gate.pixels(); gate.paused='rfb'")
     forward.click()
     expect(tree).to_contain_text("Passage 2 of 3")

@@ -1,7 +1,7 @@
 #noVNC_container { position: relative; overflow: hidden; border-radius: 0; }
 #accessibility-tree {
     position: absolute; z-index: 1; overflow: hidden; transform-origin: top left;
-    pointer-events: none; user-select: text; font: 400 24px sans-serif;
+    pointer-events: none; user-select: text; font: 400 24px Arial, sans-serif;
     color: transparent; forced-color-adjust: none;
 }
 #accessibility-tree p, #accessibility-tree span {
@@ -9,6 +9,7 @@
     white-space: pre; transform-origin: top left; color: transparent;
 }
 #accessibility-tree p { overflow: hidden; }
+#accessibility-tree p[data-lines] { pointer-events: none; }
 #accessibility-tree span { pointer-events: auto; }
 #accessibility-tree [data-focused] { outline: 3px solid #ffbf35; outline-offset: -3px; }
 #accessibility-tree ::selection { background: #ffe98a; color: #142931; }
@@ -17,3 +18,5 @@
     font: 18px sans-serif; background: #162536; color: white;
 }
 #tree-status:not(:empty) { padding: 6px 12px; }
+#accessibility-tree > div { position: absolute; overflow: hidden; pointer-events: auto; }
+#accessibility-tree span { cursor: inherit; }

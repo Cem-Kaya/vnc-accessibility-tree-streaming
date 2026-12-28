@@ -1,5 +1,5 @@
 // Simulate a slow picture or a stalled text stream in the browser.
-window.gate = {rfb:[], paused:'', lost:0, forwarded:0, sockets:{}};
+window.gate = {rfb:[], paused:'', lost:0, forwarded:0, keyBalance:0, sockets:{}};
 window.WebSocket = new Proxy(WebSocket, {
     construct(target,args) {
         const ws = Reflect.construct(target,args);
@@ -21,6 +21,8 @@ window.WebSocket = new Proxy(WebSocket, {
             // collect keysyms, coordinates or any application data.
             if (name === 'rfb' && gate.count) {
                 const msg = data instanceof ArrayBuffer ? new Uint8Array(data) : data;
+                if (msg[0] === 4) gate.keyBalance += msg[1] ? 1 : -1;
+                if (msg[0] === 255) gate.keyBalance += msg[3] ? 1 : -1;
                 if (msg[0] === 4 || msg[0] === 255 || (msg[0] === 5 && (msg[1]&1))) gate.forwarded++;
             }
             nativeSend(data);
