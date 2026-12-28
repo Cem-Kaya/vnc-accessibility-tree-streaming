@@ -1,6 +1,10 @@
 # VNC Accessibility Tree Streaming
 
-**Read a remote button before you click it.** A VNC picture can show the words “Next passage” while your local screen reader encounters a canvas. This prototype gives the browser the words and their positions too. You can use Windows Magnifier to read the label while the remote app stays on the same page.
+Many visually impaired people, including people who are legally blind, rely on **accessibility metadata** to use a computer. Apps share this information so a screen reader can announce whether a checkbox is checked and Windows Magnifier can read the words under the pointer.
+
+**Standard VNC sends the screen image without that metadata.** A button labeled “Next passage” reaches your computer as pixels. Your screen reader has no button label to announce.
+
+This prototype streams the remote app’s accessibility tree alongside the picture and lines up the text in your browser. With Windows Magnifier, hold **Ctrl + left Alt** and left-click **Next passage** to hear its label without turning the page. Click normally when you’re ready to move on.
 
 [Try the sample](#try-the-sample) · [Test the difference](#test-the-difference) · [Share a desktop](#share-a-desktop) · [Protocol](PROTOCOL.md) · [Tests and measurements](TESTING.md)
 
