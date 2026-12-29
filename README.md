@@ -10,7 +10,9 @@ This prototype streams the remote app’s **accessibility tree** alongside the p
 
 ## Watch the demo
 
-[![Watch the Windows and Linux accessibility demo on YouTube](docs/demo.webp)](https://youtu.be/bXhvT_DSS5Y "I Made VNC Work With My Screen Reader")
+<a href="https://youtu.be/bXhvT_DSS5Y" title="I Made VNC Work With My Screen Reader">
+  <img src="docs/demo.webp" width="432" alt="Watch the Windows and Linux accessibility demo on YouTube">
+</a>
 
 [Watch on YouTube with English captions (2:35)](https://youtu.be/bXhvT_DSS5Y) · [Read a description of the demo](docs/demo.md)
 
