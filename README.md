@@ -1,18 +1,33 @@
 # VNC Accessibility Tree Streaming
 
-Many visually impaired people, including people who are legally blind, rely on **accessibility metadata** to use a computer. Apps share this information so a screen reader can announce whether a checkbox is checked and Windows Magnifier can read the words under the pointer.
+Many visually impaired people, including people who are legally blind, rely on **accessibility metadata** to use a computer. Screen readers use it to announce a button’s name or tell you whether a checkbox is checked. Windows Magnifier uses it to read the words under your pointer.
 
-**Standard VNC sends the screen image without that metadata.** A button labeled “Next passage” reaches your computer as pixels. Your screen reader has no button label to announce.
+**Standard VNC sends the screen image without that metadata.** When I ask Windows Magnifier to read a Wikipedia paragraph over VNC, all I hear is “Image. Image.”
 
-This prototype streams the remote app’s accessibility tree alongside the picture and lines up the text in your browser. With Windows Magnifier, hold **Ctrl + left Alt** and left-click **Next passage** to hear its label without turning the page. Click normally when you’re ready to move on.
+This prototype streams the remote app’s **accessibility tree** alongside the picture. It lines up the text in your browser so your local screen reader can read it. With Windows Magnifier, hold **Ctrl + left Alt** and left-click **the text you want to hear**. A normal click still controls the remote desktop.
 
-**AI agents** can use the same tree to work faster and avoid mistakes. In the sample, an agent can find **Mark as read** by name and click it only if the checkbox is unchecked.
+[Watch the demo](#watch-the-demo) · [Try the sample](#try-the-sample) · [Test the difference](#test-the-difference) · [Share a desktop](#share-a-desktop) · [Protocol](PROTOCOL.md) · [Tests and measurements](TESTING.md)
 
-[Try the sample](#try-the-sample) · [Test the difference](#test-the-difference) · [Share a desktop](#share-a-desktop) · [Protocol](PROTOCOL.md) · [Tests and measurements](TESTING.md)
+## Watch the demo
+
+[![Watch the Windows and Linux accessibility demo on YouTube](docs/demo.webp)](https://youtu.be/bXhvT_DSS5Y "I Made VNC Work With My Screen Reader")
+
+[Watch on YouTube with English captions (2:35)](https://youtu.be/bXhvT_DSS5Y) · [Read a description of the demo](docs/demo.md)
+
+<details>
+<summary>Play the video here on GitHub (unmute to hear Magnifier)</summary>
+
+https://github.com/user-attachments/assets/02a88dea-aeaa-48d3-9e2b-1c66bc6aa226
+
+</details>
+
+Listen to Magnifier try the same paragraph [with standard VNC (0:36)](https://youtu.be/bXhvT_DSS5Y?t=36) and [with accessibility streaming (0:56)](https://youtu.be/bXhvT_DSS5Y?t=56). Then hear it [read a Linux text editor while Calculator has focus (1:25)](https://youtu.be/bXhvT_DSS5Y?t=85).
+
+**How could this help AI agents?** A screenshot alone gives an agent no access to the app’s accessibility metadata. With access to the tree, an agent could find a setting by name and see that it’s already on, saving time and avoiding a click that would turn it off.
 
 ## Try the sample
 
-Start on **Linux**. The sample opens a short story called *The ferry* on its own virtual display. Your real desktop stays private. You can run it from a terminal, over SSH, or from a Wayland session. You need no Windows VM or existing VNC server.
+The video shows real Windows and Linux desktops. You can try the same reading gesture with *The ferry*, a short story that runs on a separate **Linux** display. Your real desktop stays private. You can run the sample from a terminal, over SSH, or from a Wayland session. You need no Windows VM or existing VNC server.
 
 ### 1. Install and launch
 
@@ -44,12 +59,12 @@ The link contains temporary access tokens. The viewer clears them from the addre
 **With Windows Magnifier**
 
 1. Press **Windows key + Plus** to turn on Magnifier. Use its [default reading keys](https://support.microsoft.com/en-us/accessibility/windows/magnifier/how-to-use-magnifier-reading).
-2. Hold **Ctrl + left Alt** and left-click **Next passage**. Listen for the label. The counter should stay on **Passage 1 of 3**. Use left Alt because right Alt can act as AltGr.
-3. Release the keys and click **Next passage** normally. The counter should change once to **Passage 2 of 3**. Try reading a word on the second line of the new paragraph.
+2. Hold **Ctrl + left Alt** and left-click the words **ginger cat** in the first paragraph. Listen for Magnifier to read from that point. Use left Alt because right Alt can act as AltGr.
+3. Try the same gesture on the button that advances the story, at the bottom right. You should hear its label and stay on **Passage 1 of 3**. Release the keys and click the button normally to advance to **Passage 2 of 3**.
 
 **In Chrome, with or without a screen reader**
 
-Open both links in separate tabs. Use Chrome’s menu to open **Find** and search for `Next passage`. Chrome should find the label in **With accessibility** and return zero matches in **VNC only**. Both tabs show the same picture. Use the browser menu because the remote desktop can receive keyboard shortcuts.
+Open both links in separate tabs. Use Chrome’s menu to open **Find** and search for `The ferry`. Chrome should find the story title in **With accessibility** and return zero matches in **VNC only**. Both tabs show the same picture. Use the browser menu because the remote desktop can receive keyboard shortcuts.
 
 **Stop** with **Ctrl+C** in the launcher terminal and in the SSH terminal if you used one. Closing a tab leaves the launcher running.
 
